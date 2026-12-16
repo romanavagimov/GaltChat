@@ -1,0 +1,135 @@
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background-color: #12151b;
+    color: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont,
+                 "Segoe UI", sans-serif;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 24px;
+}
+
+.login-container {
+    width: 100%;
+    max-width: 400px;
+}
+
+.brand {
+    text-align: center;
+    margin-bottom: 35px;
+}
+
+.logo {
+    width: 70px;
+    height: 70px;
+    margin-bottom: 20px;
+}
+
+.brand h1 {
+    font-size: 36px;
+    font-weight: 600;
+    letter-spacing: -1px;
+}
+
+.brand p {
+    color: #a1a1aa;
+    margin-top: 8px;
+    font-size: 15px;
+}
+
+.login-card {
+    background-color: #1b1f27;
+    border: 1px solid #2c313b;
+    border-radius: 16px;
+    padding: 30px;
+}
+
+.login-card h2 {
+    font-size: 24px;
+    margin-bottom: 8px;
+}
+
+.subtitle {
+    color: #a1a1aa;
+    font-size: 14px;
+    margin-bottom: 25px;
+}
+
+label {
+    display: block;
+    font-size: 14px;
+    margin-bottom: 8px;
+}
+
+input {
+    width: 100%;
+    padding: 13px;
+    background-color: #12151b;
+    border: 1px solid #343944;
+    border-radius: 8px;
+    color: white;
+    font-size: 14px;
+    margin-bottom: 20px;
+    outline: none;
+}
+
+input:focus {
+    border-color: #ffffff;
+}
+
+button {
+    width: 100%;
+    padding: 13px;
+    background-color: #ffffff;
+    color: #12151b;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+button:hover {
+    background-color: #d4d4d8;
+}
+
+.register-text {
+    text-align: center;
+    color: #a1a1aa;
+    font-size: 13px;
+    margin-top: 22px;
+}
+
+a {
+    color: white;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+footer {
+    text-align: center;
+    margin-top: 35px;
+}
+
+footer p {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+footer span {
+    color: #a1a1aa;
+    font-size: 12px;
+}

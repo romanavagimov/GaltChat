@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GaltChat | Private Communication</title>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+    <div class="login-container">
+
+        <div class="brand">
+            <svg class="logo" viewBox="0 0 100 100">
+                <path d="M80 25 L50 8 L15 28 L15 72 L50 92
+                         L85 72 L85 50 L50 50"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="9"
+                      stroke-linejoin="round"/>
+            </svg>
+
+            <h1>GaltChat</h1>
+            <p>Private communication.</p>
+        </div>
+
+        <div class="login-card">
+
+            <h2>Welcome back</h2>
+            <p class="subtitle">Sign in to your account.</p>
+
+            <form id="login-form">
+
+                <label for="username">Username</label>
+                <input type="text"
+                       id="username"
+                       placeholder="Enter your username"
+                       autocomplete="username"
+                       required>
+
+                <label for="password">Password</label>
+                <input type="password"
+                       id="password"
+                       placeholder="Enter your password"
+                       autocomplete="current-password"
+                       required>
+
+                <button type="submit">Sign in</button>
+
+            </form>
+
+            <p class="register-text">
+                Don't have an account?
+                <a href="#" id="register-link">Create account</a>
+            </p>
+
+        </div>
+
+        <footer>
+            <p>G A L T L A B S</p>
+            <span>Privacy engineered.</span>
+        </footer>
+
+    </div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+
+</body>
+</html>
