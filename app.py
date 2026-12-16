@@ -4,6 +4,9 @@ from database import get_db_connection, init_db
 import sqlite3
 import secrets
 import os
+import json
+import base64
+import re
 
 app = Flask(__name__)
 
@@ -145,6 +148,119 @@ def search_users():
     conn.close()
 
     return jsonify([dict(user) for user in users])
+
+@app.route("/api/me", methods=["GET"])
+def current_user():
+    if "user_id" not in session:
+        return jsonify({"error": "Unauthorized."}), 401
+
+    return jsonify({
+        "id": session["user_id"],
+        "username": session["username"]
+    })
+
+
+def valid_coordinate(value):
+    if not isinstance(value, str):
+        return False
+
+    if not re.fullmatch(r"[A-Za-z0-9_-]{43}", value):
+        return False
+
+    try:
+        return len(base64.urlsafe_b64decode(value + "=")) == 32
+    except ValueError:
+        return False
+
+
+@app.route("/api/keys", methods=["POST"])
+def register_public_key():
+    if "user_id" not in session:
+        return jsonify({"error": "Unauthorized."}), 401
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "Invalid request."}), 400
+
+    public_key = data.get("public_key")
+
+    if not isinstance(public_key, dict):
+        return jsonify({"error": "Invalid public key."}), 400
+
+    if (
+        public_key.get("kty") != "EC"
+        or public_key.get("crv") != "P-256"
+        or not valid_coordinate(public_key.get("x"))
+        or not valid_coordinate(public_key.get("y"))
+        or "d" in public_key
+    ):
+        return jsonify({"error": "Invalid public key."}), 400
+
+    clean_key = {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": public_key["x"],
+        "y": public_key["y"]
+    }
+
+    key_json = json.dumps(clean_key, sort_keys=True)
+
+    conn = get_db_connection()
+
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+
+        user = conn.execute(
+            "SELECT public_key FROM users WHERE id = ?",
+            (session["user_id"],)
+        ).fetchone()
+
+        if user is None:
+            return jsonify({"error": "Account not found."}), 404
+
+        existing_key = user["public_key"]
+
+        if existing_key and existing_key != key_json:
+            return jsonify({
+                "error": "A different public key is already registered."
+            }), 409
+
+        conn.execute(
+            "UPDATE users SET public_key = ? WHERE id = ?",
+            (key_json, session["user_id"])
+        )
+
+        conn.commit()
+
+    finally:
+        conn.close()
+
+    return jsonify({
+        "message": "Public key registered successfully."
+    }), 200
+
+
+@app.route("/api/keys/<int:user_id>", methods=["GET"])
+def retrieve_public_key(user_id):
+    if "user_id" not in session:
+        return jsonify({"error": "Unauthorized."}), 401
+
+    conn = get_db_connection()
+
+    user = conn.execute(
+        "SELECT public_key FROM users WHERE id = ?",
+        (user_id,)
+    ).fetchone()
+
+    conn.close()
+
+    if user is None or not user["public_key"]:
+        return jsonify({"error": "Public key unavailable."}), 404
+
+    return jsonify({
+        "public_key": json.loads(user["public_key"])
+    })
 
 if __name__ == "__main__":
     init_db()

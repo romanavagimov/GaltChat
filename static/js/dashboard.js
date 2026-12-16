@@ -167,3 +167,16 @@ function displayMessage(message, isOutgoing) {
 
     messageList.scrollTop = messageList.scrollHeight;
 }
+
+// Initialize encryption keys when the dashboard loads.
+let currentIdentity = null;
+
+initializeUserKeys()
+    .then(function (identity) {
+        currentIdentity = identity;
+        console.log("Cryptographic keys ready.");
+    })
+    .catch(function (error) {
+        console.error("Key initialization failed:", error);
+        alert("Unable to initialize encryption keys.");
+    });
