@@ -68,7 +68,13 @@ loginForm.addEventListener("submit", async function (event) {
         loginForm.reset();
 
         if (isRegistering) {
+
             registerLink.click();
+        
+        } else {
+        
+            window.location.href = "/dashboard";
+        
         }
 
     } catch (error) {

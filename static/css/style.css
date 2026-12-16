@@ -133,3 +133,99 @@ footer span {
     color: #a1a1aa;
     font-size: 12px;
 }
+
+/* Messaging Dashboard */
+
+.dashboard-body {
+    padding: 0;
+    display: block;
+}
+
+.dashboard {
+    display: flex;
+    width: 100%;
+    height: 100vh;
+}
+
+.sidebar {
+    width: 320px;
+    background-color: #1b1f27;
+    border-right: 1px solid #2c313b;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+}
+
+.sidebar-header {
+    margin-bottom: 30px;
+}
+
+.sidebar-header h1 {
+    font-size: 26px;
+    font-weight: 600;
+}
+
+.sidebar-header p {
+    color: #a1a1aa;
+    font-size: 13px;
+    margin-top: 6px;
+}
+
+.conversations {
+    flex: 1;
+}
+
+.conversations h3 {
+    font-size: 15px;
+    margin-bottom: 15px;
+}
+
+.conversations p {
+    color: #a1a1aa;
+    font-size: 13px;
+}
+
+.sidebar-footer {
+    border-top: 1px solid #343944;
+    padding-top: 20px;
+}
+
+.sidebar-footer p {
+    color: #a1a1aa;
+    font-size: 12px;
+    margin-bottom: 5px;
+}
+
+.sidebar-footer button {
+    margin-top: 20px;
+}
+
+.chat-area {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background-color: #12151b;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 20px;
+}
+
+.empty-state h1 {
+    font-size: 36px;
+    font-weight: 600;
+    margin-bottom: 15px;
+}
+
+.empty-state p {
+    color: #a1a1aa;
+    font-size: 15px;
+    margin-bottom: 25px;
+}
+
+.empty-state span {
+    color: #71717a;
+    font-size: 13px;
+}

@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, jsonify, session
+from flask import Flask, render_template, request, jsonify, session, redirect, url_for
 from werkzeug.security import generate_password_hash, check_password_hash
 from database import get_db_connection, init_db
 import sqlite3
@@ -11,8 +11,30 @@ app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 
 
 @app.route("/")
+
 def home():
+
+    if "user_id" in session:
+
+        return redirect(url_for("dashboard"))
+
     return render_template("index.html")
+
+@app.route("/dashboard")
+
+def dashboard():
+
+    if "user_id" not in session:
+
+        return redirect(url_for("home"))
+
+    return render_template(
+
+        "dashboard.html",
+
+        username=session["username"]
+
+    )
 
 
 @app.route("/api/register", methods=["POST"])
