@@ -121,6 +121,30 @@ def logout():
 
     return jsonify({"message": "Logged out successfully."}), 200
 
+@app.route("/api/users", methods=["GET"])
+def search_users():
+    if "user_id" not in session:
+        return jsonify({"error": "Unauthorized."}), 401
+
+    query = request.args.get("q", "").strip().lower()
+
+    if len(query) > 32:
+        return jsonify({"error": "Search query too long."}), 400
+
+    conn = get_db_connection()
+
+    users = conn.execute("""
+        SELECT id, username
+        FROM users
+        WHERE username LIKE ?
+        AND id != ?
+        ORDER BY username
+        LIMIT 20
+    """, (f"%{query}%", session["user_id"])).fetchall()
+
+    conn.close()
+
+    return jsonify([dict(user) for user in users])
 
 if __name__ == "__main__":
     init_db()

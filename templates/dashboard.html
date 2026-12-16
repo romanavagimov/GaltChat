@@ -21,7 +21,11 @@
             <input type="text"
                    id="user-search"
                    placeholder="Search users..."
-                   disabled>
+                   autocomplete="off"
+                   maxlength="32">
+            
+
+            <div id="search-results"></div>
 
             <div class="conversations">
                 <h3>Messages</h3>
@@ -68,6 +72,6 @@
 
             });
     </script>
-
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
 </body>
 </html>
