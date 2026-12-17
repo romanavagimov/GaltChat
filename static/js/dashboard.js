@@ -71,7 +71,7 @@ async function searchUsers(query, version) {
 }
 
 
-function selectUser(user) {
+async function selectUser(user) {
     selectedUser = user;
 
     const chatArea = document.querySelector(".chat-area");
@@ -84,13 +84,13 @@ function selectUser(user) {
 
                 <div class="chat-user-info">
                     <h2 id="chat-username"></h2>
-                    <p>Private conversation</p>
+                    <p>Encrypted conversation</p>
                 </div>
             </div>
 
             <div class="message-list" id="message-list">
-                <div class="chat-notice">
-                    Encryption is not enabled yet.
+                <div class="chat-notice" id="chat-status">
+                    Establishing encryption...
                 </div>
             </div>
 
@@ -98,17 +98,24 @@ function selectUser(user) {
                 <input
                     type="text"
                     id="message-input"
-                    placeholder="Type a test message..."
+                    placeholder="Type a message..."
                     maxlength="2000"
                     autocomplete="off"
                     required
+                    disabled
                 >
 
-                <button type="submit">Send</button>
+                <button type="submit" disabled>Send</button>
             </form>
 
         </div>
     `;
+
+    const chatWindow = chatArea.querySelector(".chat-window");
+    const form = document.getElementById("message-form");
+    const input = document.getElementById("message-input");
+    const sendButton = form.querySelector("button");
+    const status = document.getElementById("chat-status");
 
     document.getElementById("chat-username").textContent =
         user.username;
@@ -118,29 +125,82 @@ function selectUser(user) {
 
     searchInput.value = "";
     searchResults.replaceChildren();
-
     searchVersion++;
 
-    document.getElementById("message-form")
-        .addEventListener("submit", function (event) {
+    try {
+        if (!currentIdentity) {
+            throw new Error("Encryption keys are not ready.");
+        }
+
+        const recipientPublicKey = await fetchPublicKey(user.id);
+
+        const conversationKey = await deriveSharedKey(
+            currentIdentity.privateKey,
+            recipientPublicKey,
+            currentIdentity.user.id,
+            user.id
+        );
+
+        if (!chatWindow.isConnected) {
+            return;
+        }
+
+        status.textContent =
+            "Encryption enabled. Peer identity unverified.";
+
+        await loadMessages(user.id, conversationKey, chatWindow);
+
+        if (!chatWindow.isConnected) {
+            return;
+        }
+
+        input.disabled = false;
+        sendButton.disabled = false;
+
+        form.addEventListener("submit", async function (event) {
             event.preventDefault();
 
-            const input = document.getElementById("message-input");
             const message = input.value.trim();
 
-            if (!message) {
+            if (!message || sendButton.disabled) {
                 return;
             }
 
-            displayMessage(message, true);
+            sendButton.disabled = true;
 
-            input.value = "";
-            input.focus();
+            try {
+                await sendEncryptedMessage(
+                    message,
+                    user.id,
+                    conversationKey
+                );
+
+                input.value = "";
+
+                await loadMessages(
+                    user.id,
+                    conversationKey,
+                    chatWindow
+                );
+
+            } catch (error) {
+                alert(error.message);
+                console.error(error);
+
+            } finally {
+                sendButton.disabled = false;
+                input.focus();
+            }
         });
+
+    } catch (error) {
+        status.textContent = error.message;
+        console.error(error);
+    }
 }
 
 
-function displayMessage(message, isOutgoing) {
+function displayMessage(message, isOutgoing, createdAt) {
     const messageList = document.getElementById("message-list");
 
     const bubble = document.createElement("div");
@@ -155,7 +215,11 @@ function displayMessage(message, isOutgoing) {
     const time = document.createElement("span");
     time.className = "message-time";
 
-    time.textContent = new Date().toLocaleTimeString([], {
+    const messageDate = createdAt
+        ? new Date(createdAt.replace(" ", "T") + "Z")
+        : new Date();
+
+    time.textContent = messageDate.toLocaleTimeString([], {
         hour: "2-digit",
         minute: "2-digit"
     });
@@ -180,3 +244,101 @@ initializeUserKeys()
         console.error("Key initialization failed:", error);
         alert("Unable to initialize encryption keys.");
     });
+
+// Encrypt a message before sending it to the server.
+async function sendEncryptedMessage(
+    message, recipientId, conversationKey
+) {
+    const encrypted = await encryptMessage(
+        message,
+        conversationKey,
+        currentIdentity.user.id,
+        recipientId
+    );
+
+    const response = await fetch("/api/messages", {
+        method: "POST",
+
+        headers: {
+            "Content-Type": "application/json"
+        },
+
+        body: JSON.stringify({
+            recipient_id: recipientId,
+            ciphertext: encrypted.ciphertext,
+            nonce: encrypted.nonce
+        })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(data.error);
+    }
+
+    return data;
+}
+
+// Retrieve encrypted messages and decrypt them locally.
+async function loadMessages(
+    userId, conversationKey, chatWindow
+) {
+    const response = await fetch(
+        "/api/messages/" + userId
+    );
+
+    if (!response.ok) {
+        throw new Error("Unable to retrieve messages.");
+    }
+
+    const messages = await response.json();
+
+    const renderedMessages = [];
+
+    for (const message of messages) {
+        let plaintext;
+
+        try {
+            plaintext = await decryptMessage(
+                message.ciphertext,
+                message.nonce,
+                conversationKey,
+                message.sender_id,
+                message.recipient_id
+            );
+
+        } catch (error) {
+            plaintext = "[Unable to decrypt message]";
+        }
+
+        renderedMessages.push({
+            text: plaintext,
+            outgoing:
+                message.sender_id === currentIdentity.user.id,
+            createdAt: message.created_at
+        });
+    }
+
+    if (!chatWindow.isConnected) {
+        return;
+    }
+
+    const messageList = chatWindow.querySelector(".message-list");
+
+    messageList.replaceChildren();
+
+    const notice = document.createElement("div");
+    notice.className = "chat-notice";
+    notice.textContent =
+        "Encryption enabled. Peer identity unverified.";
+
+    messageList.appendChild(notice);
+
+    for (const message of renderedMessages) {
+        displayMessage(
+            message.text,
+            message.outgoing,
+            message.createdAt
+        );
+    }
+}

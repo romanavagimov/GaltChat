@@ -262,6 +262,129 @@ def retrieve_public_key(user_id):
         "public_key": json.loads(user["public_key"])
     })
 
+@app.route("/api/messages", methods=["POST"])
+def send_message():
+    if "user_id" not in session:
+        return jsonify({"error": "Unauthorized."}), 401
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "Invalid request."}), 400
+
+    sender_id = session["user_id"]
+    recipient_id = data.get("recipient_id")
+    ciphertext = data.get("ciphertext")
+    nonce = data.get("nonce")
+
+    if (
+        type(recipient_id) is not int
+        or recipient_id <= 0
+        or recipient_id > 2**63 - 1
+        or recipient_id == sender_id
+    ):
+        return jsonify({"error": "Invalid recipient."}), 400
+
+    if not isinstance(ciphertext, str) or not isinstance(nonce, str):
+        return jsonify({"error": "Invalid encrypted message."}), 400
+
+    if len(ciphertext) > 11000 or len(nonce) != 16:
+        return jsonify({"error": "Invalid message size."}), 400
+
+    try:
+        decoded_nonce = base64.b64decode(nonce, validate=True)
+        decoded_ciphertext = base64.b64decode(
+            ciphertext, validate=True
+        )
+
+        if len(decoded_nonce) != 12:
+            raise ValueError("Invalid nonce.")
+
+        if not 17 <= len(decoded_ciphertext) <= 8016:
+            raise ValueError("Invalid ciphertext.")
+
+    except ValueError:
+        return jsonify({"error": "Invalid encrypted data."}), 400
+
+    conn = get_db_connection()
+
+    try:
+        recipient = conn.execute(
+            "SELECT id, public_key FROM users WHERE id = ?",
+            (recipient_id,)
+        ).fetchone()
+
+        if recipient is None:
+            return jsonify({"error": "Recipient not found."}), 404
+
+        if not recipient["public_key"]:
+            return jsonify({
+                "error": "Recipient has not initialized encryption."
+            }), 409
+
+        cursor = conn.execute("""
+            INSERT INTO messages (
+                sender_id,
+                recipient_id,
+                ciphertext,
+                nonce
+            )
+            VALUES (?, ?, ?, ?)
+        """, (
+            sender_id,
+            recipient_id,
+            ciphertext,
+            nonce
+        ))
+
+        conn.commit()
+
+        return jsonify({
+            "message": "Encrypted message delivered.",
+            "id": cursor.lastrowid
+        }), 201
+
+    finally:
+        conn.close()
+
+
+@app.route("/api/messages/<int:user_id>", methods=["GET"])
+def get_messages(user_id):
+    if "user_id" not in session:
+        return jsonify({"error": "Unauthorized."}), 401
+
+    current_user_id = session["user_id"]
+
+    if not 0 < user_id <= 2**63 - 1:
+        return jsonify({"error": "Invalid user."}), 400
+
+    conn = get_db_connection()
+
+    try:
+        messages = conn.execute("""
+            SELECT id, sender_id, recipient_id,
+                   ciphertext, nonce, created_at
+            FROM messages
+            WHERE
+                (sender_id = ? AND recipient_id = ?)
+                OR
+                (sender_id = ? AND recipient_id = ?)
+            ORDER BY id DESC
+            LIMIT 200
+        """, (
+            current_user_id,
+            user_id,
+            user_id,
+            current_user_id
+        )).fetchall()
+
+        return jsonify([
+            dict(message) for message in reversed(messages)
+        ])
+
+    finally:
+        conn.close()
+
 if __name__ == "__main__":
     init_db()
     app.run(debug=True, port=8000)

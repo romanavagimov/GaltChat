@@ -209,3 +209,140 @@ async function fetchPublicKey(userId) {
 
     return await importPublicKey(data.public_key);
 }
+
+// Derive a shared AES-256 encryption key.
+async function deriveSharedKey(
+    privateKey,
+    publicKey,
+    firstUserId,
+    secondUserId
+) {
+    // Generate the ECDH shared secret.
+    const sharedSecret = await window.crypto.subtle.deriveBits(
+        {
+            name: "ECDH",
+            public: publicKey
+        },
+        privateKey,
+        256
+    );
+
+    // Import the shared secret for HKDF.
+    const keyMaterial = await window.crypto.subtle.importKey(
+        "raw",
+        sharedSecret,
+        "HKDF",
+        false,
+        ["deriveKey"]
+    );
+
+    const encoder = new TextEncoder();
+
+    // Ensure both users use the same conversation context.
+    const userIds = [firstUserId, secondUserId]
+        .sort((a, b) => a - b);
+
+    // Derive the final AES-256-GCM key.
+    const encryptionKey = await window.crypto.subtle.deriveKey(
+        {
+            name: "HKDF",
+            hash: "SHA-256",
+            salt: encoder.encode("GaltChat-v1"),
+            info: encoder.encode(
+                "conversation:" + userIds.join(":")
+            )
+        },
+        keyMaterial,
+        {
+            name: "AES-GCM",
+            length: 256
+        },
+        false,
+        ["encrypt", "decrypt"]
+    );
+
+    return encryptionKey;
+}
+
+// Convert binary data into Base64.
+function bytesToBase64(data) {
+    const bytes = new Uint8Array(data);
+
+    let binary = "";
+
+    for (const byte of bytes) {
+        binary += String.fromCharCode(byte);
+    }
+
+    return btoa(binary);
+}
+
+
+// Convert Base64 back into binary data.
+function base64ToBytes(base64) {
+    const binary = atob(base64);
+
+    return Uint8Array.from(
+        binary,
+        character => character.charCodeAt(0)
+    );
+}
+
+
+// Create authenticated message metadata.
+function messageContext(senderId, recipientId) {
+    return new TextEncoder().encode(
+        `GaltChat-v1:${senderId}:${recipientId}`
+    );
+}
+
+
+// Encrypt a plaintext message.
+async function encryptMessage(
+    message, key, senderId, recipientId
+) {
+    const nonce = crypto.getRandomValues(
+        new Uint8Array(12)
+    );
+
+    const plaintext = new TextEncoder().encode(message);
+
+    const ciphertext = await crypto.subtle.encrypt(
+        {
+            name: "AES-GCM",
+            iv: nonce,
+            additionalData: messageContext(
+                senderId, recipientId
+            ),
+            tagLength: 128
+        },
+        key,
+        plaintext
+    );
+
+    return {
+        ciphertext: bytesToBase64(ciphertext),
+        nonce: bytesToBase64(nonce)
+    };
+}
+
+
+// Decrypt an encrypted message.
+async function decryptMessage(
+    ciphertext, nonce, key, senderId, recipientId
+) {
+    const plaintext = await crypto.subtle.decrypt(
+        {
+            name: "AES-GCM",
+            iv: base64ToBytes(nonce),
+            additionalData: messageContext(
+                senderId, recipientId
+            ),
+            tagLength: 128
+        },
+        key,
+        base64ToBytes(ciphertext)
+    );
+
+    return new TextDecoder().decode(plaintext);
+}
