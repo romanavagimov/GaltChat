@@ -174,7 +174,9 @@ async function selectUser(user) {
                     user.id,
                     conversationKey
                 );
-
+                
+                loadConversations();
+                
                 input.value = "";
 
                 await loadMessages(
@@ -239,6 +241,7 @@ initializeUserKeys()
     .then(function (identity) {
         currentIdentity = identity;
         console.log("Cryptographic keys ready.");
+        loadConversations();
     })
     .catch(function (error) {
         console.error("Key initialization failed:", error);
@@ -340,5 +343,57 @@ async function loadMessages(
             message.outgoing,
             message.createdAt
         );
+    }
+}
+
+let conversationVersion = 0;
+
+async function loadConversations() {
+    const version = ++conversationVersion;
+
+    const sidebar = document.querySelector(
+        ".conversations"
+    );
+
+    try {
+        const response = await fetch("/api/conversations");
+
+        if (!response.ok) {
+            throw new Error("Unable to load conversations.");
+        }
+
+        const conversations = await response.json();
+
+        if (version !== conversationVersion) {
+            return;
+        }
+
+        const heading = document.createElement("h3");
+        heading.textContent = "Messages";
+
+        sidebar.replaceChildren(heading);
+
+        if (conversations.length === 0) {
+            const empty = document.createElement("p");
+            empty.textContent = "No conversations yet.";
+            sidebar.appendChild(empty);
+            return;
+        }
+
+        for (const user of conversations) {
+            const button = document.createElement("button");
+
+            button.className = "user-result";
+            button.textContent = user.username;
+
+            button.addEventListener("click", function () {
+                selectUser(user);
+            });
+
+            sidebar.appendChild(button);
+        }
+
+    } catch (error) {
+        console.error("Conversation list:", error);
     }
 }

@@ -385,6 +385,35 @@ def get_messages(user_id):
     finally:
         conn.close()
 
+@app.route("/api/conversations", methods=["GET"])
+def get_conversations():
+    if "user_id" not in session:
+        return jsonify({"error": "Unauthorized."}), 401
+
+    user_id = session["user_id"]
+    conn = get_db_connection()
+
+    try:
+        conversations = conn.execute("""
+            SELECT u.id, u.username,
+                   MAX(m.id) AS latest_message_id
+            FROM messages AS m
+            JOIN users AS u ON u.id = CASE
+                WHEN m.sender_id = ? THEN m.recipient_id
+                ELSE m.sender_id
+            END
+            WHERE m.sender_id = ? OR m.recipient_id = ?
+            GROUP BY u.id, u.username
+            ORDER BY latest_message_id DESC
+        """, (user_id, user_id, user_id)).fetchall()
+
+        return jsonify([
+            dict(row) for row in conversations
+        ])
+
+    finally:
+        conn.close()
+
 if __name__ == "__main__":
     init_db()
     app.run(debug=True, port=8000)
