@@ -19,7 +19,15 @@ load_dotenv()
 app = Flask(__name__)
 
 # Application security configuration
-app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+IS_PRODUCTION = os.environ.get("PRODUCTION") == "1"
+
+app.secret_key = os.environ.get("SECRET_KEY")
+
+if not app.secret_key:
+    if IS_PRODUCTION:
+        raise RuntimeError("SECRET_KEY must be configured.")
+
+    app.secret_key = secrets.token_hex(32)
 
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
@@ -456,7 +464,7 @@ def protect_state_changing_requests():
         return
 
     origin = request.headers.get("Origin")
-    expected_origin = request.host_url.rstrip("/")
+    expected_origin = os.environ.get("APP_ORIGIN", request.host_url).rstrip("/")
 
     if origin != expected_origin:
         return jsonify({"error": "Untrusted request origin."}), 403

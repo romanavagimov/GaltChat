@@ -1,7 +1,12 @@
 import sqlite3
 from pathlib import Path
+import os
 
-DATABASE_NAME = Path(__file__).resolve().parent / "galtchat.db"
+DATABASE_NAME = Path(
+    os.environ.get(
+        "DATABASE_PATH", str(Path(__file__).resolve().parent / "galtchat.db")
+    )
+)
 
 
 def get_db_connection():
