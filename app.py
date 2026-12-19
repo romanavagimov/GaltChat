@@ -1,46 +1,58 @@
-from flask import Flask, render_template, request, jsonify, session, redirect, url_for
-from werkzeug.security import generate_password_hash, check_password_hash
-from database import get_db_connection, init_db
-import sqlite3
-import secrets
-import os
-import json
 import base64
+import json
+import os
 import re
+import secrets
+import sqlite3
+from datetime import timedelta
+
+from dotenv import load_dotenv
+from flask import Flask, jsonify, redirect, render_template, request, session, url_for
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from database import get_db_connection, init_db
+
+load_dotenv()
 
 app = Flask(__name__)
 
+# Application security configuration
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Strict",
+    SESSION_COOKIE_SECURE=os.environ.get("PRODUCTION") == "1",
+    PERMANENT_SESSION_LIFETIME=timedelta(hours=24),
+    MAX_CONTENT_LENGTH=32 * 1024,
+)
+
+# Rate limiting
+limiter = Limiter(key_func=get_remote_address, app=app, storage_uri="memory://")
 
 
 @app.route("/")
-
 def home():
 
     if "user_id" in session:
-
         return redirect(url_for("dashboard"))
 
     return render_template("index.html")
 
-@app.route("/dashboard")
 
+@app.route("/dashboard")
 def dashboard():
 
     if "user_id" not in session:
-
         return redirect(url_for("home"))
 
-    return render_template(
-
-        "dashboard.html",
-
-        username=session["username"]
-
-    )
+    return render_template("dashboard.html", username=session["username"])
 
 
 @app.route("/api/register", methods=["POST"])
+@limiter.limit("5 per minute")
 def register():
     data = request.get_json(silent=True) or {}
 
@@ -68,7 +80,7 @@ def register():
     try:
         conn.execute(
             "INSERT INTO users (username, password_hash) VALUES (?, ?)",
-            (username, password_hash)
+            (username, password_hash),
         )
 
         conn.commit()
@@ -83,6 +95,7 @@ def register():
 
 
 @app.route("/api/login", methods=["POST"])
+@limiter.limit("10 per minute")
 def login():
     data = request.get_json(silent=True) or {}
 
@@ -100,18 +113,16 @@ def login():
     conn = get_db_connection()
 
     user = conn.execute(
-        "SELECT * FROM users WHERE username = ?",
-        (username,)
+        "SELECT * FROM users WHERE username = ?", (username,)
     ).fetchone()
 
     conn.close()
 
-    if user is None or not check_password_hash(
-        user["password_hash"], password
-    ):
+    if user is None or not check_password_hash(user["password_hash"], password):
         return jsonify({"error": "Invalid username or password."}), 401
 
     session.clear()
+    session.permanent = True
     session["user_id"] = user["id"]
     session["username"] = user["username"]
 
@@ -123,6 +134,7 @@ def logout():
     session.clear()
 
     return jsonify({"message": "Logged out successfully."}), 200
+
 
 @app.route("/api/users", methods=["GET"])
 def search_users():
@@ -136,28 +148,29 @@ def search_users():
 
     conn = get_db_connection()
 
-    users = conn.execute("""
+    users = conn.execute(
+        """
         SELECT id, username
         FROM users
         WHERE username LIKE ?
         AND id != ?
         ORDER BY username
         LIMIT 20
-    """, (f"%{query}%", session["user_id"])).fetchall()
+    """,
+        (f"%{query}%", session["user_id"]),
+    ).fetchall()
 
     conn.close()
 
     return jsonify([dict(user) for user in users])
+
 
 @app.route("/api/me", methods=["GET"])
 def current_user():
     if "user_id" not in session:
         return jsonify({"error": "Unauthorized."}), 401
 
-    return jsonify({
-        "id": session["user_id"],
-        "username": session["username"]
-    })
+    return jsonify({"id": session["user_id"], "username": session["username"]})
 
 
 def valid_coordinate(value):
@@ -201,7 +214,7 @@ def register_public_key():
         "kty": "EC",
         "crv": "P-256",
         "x": public_key["x"],
-        "y": public_key["y"]
+        "y": public_key["y"],
     }
 
     key_json = json.dumps(clean_key, sort_keys=True)
@@ -212,8 +225,7 @@ def register_public_key():
         conn.execute("BEGIN IMMEDIATE")
 
         user = conn.execute(
-            "SELECT public_key FROM users WHERE id = ?",
-            (session["user_id"],)
+            "SELECT public_key FROM users WHERE id = ?", (session["user_id"],)
         ).fetchone()
 
         if user is None:
@@ -222,13 +234,13 @@ def register_public_key():
         existing_key = user["public_key"]
 
         if existing_key and existing_key != key_json:
-            return jsonify({
-                "error": "A different public key is already registered."
-            }), 409
+            return jsonify(
+                {"error": "A different public key is already registered."}
+            ), 409
 
         conn.execute(
             "UPDATE users SET public_key = ? WHERE id = ?",
-            (key_json, session["user_id"])
+            (key_json, session["user_id"]),
         )
 
         conn.commit()
@@ -236,9 +248,7 @@ def register_public_key():
     finally:
         conn.close()
 
-    return jsonify({
-        "message": "Public key registered successfully."
-    }), 200
+    return jsonify({"message": "Public key registered successfully."}), 200
 
 
 @app.route("/api/keys/<int:user_id>", methods=["GET"])
@@ -249,8 +259,7 @@ def retrieve_public_key(user_id):
     conn = get_db_connection()
 
     user = conn.execute(
-        "SELECT public_key FROM users WHERE id = ?",
-        (user_id,)
+        "SELECT public_key FROM users WHERE id = ?", (user_id,)
     ).fetchone()
 
     conn.close()
@@ -258,11 +267,11 @@ def retrieve_public_key(user_id):
     if user is None or not user["public_key"]:
         return jsonify({"error": "Public key unavailable."}), 404
 
-    return jsonify({
-        "public_key": json.loads(user["public_key"])
-    })
+    return jsonify({"public_key": json.loads(user["public_key"])})
+
 
 @app.route("/api/messages", methods=["POST"])
+@limiter.limit("60 per minute")
 def send_message():
     if "user_id" not in session:
         return jsonify({"error": "Unauthorized."}), 401
@@ -293,9 +302,7 @@ def send_message():
 
     try:
         decoded_nonce = base64.b64decode(nonce, validate=True)
-        decoded_ciphertext = base64.b64decode(
-            ciphertext, validate=True
-        )
+        decoded_ciphertext = base64.b64decode(ciphertext, validate=True)
 
         if len(decoded_nonce) != 12:
             raise ValueError("Invalid nonce.")
@@ -310,19 +317,17 @@ def send_message():
 
     try:
         recipient = conn.execute(
-            "SELECT id, public_key FROM users WHERE id = ?",
-            (recipient_id,)
+            "SELECT id, public_key FROM users WHERE id = ?", (recipient_id,)
         ).fetchone()
 
         if recipient is None:
             return jsonify({"error": "Recipient not found."}), 404
 
         if not recipient["public_key"]:
-            return jsonify({
-                "error": "Recipient has not initialized encryption."
-            }), 409
+            return jsonify({"error": "Recipient has not initialized encryption."}), 409
 
-        cursor = conn.execute("""
+        cursor = conn.execute(
+            """
             INSERT INTO messages (
                 sender_id,
                 recipient_id,
@@ -330,19 +335,15 @@ def send_message():
                 nonce
             )
             VALUES (?, ?, ?, ?)
-        """, (
-            sender_id,
-            recipient_id,
-            ciphertext,
-            nonce
-        ))
+        """,
+            (sender_id, recipient_id, ciphertext, nonce),
+        )
 
         conn.commit()
 
-        return jsonify({
-            "message": "Encrypted message delivered.",
-            "id": cursor.lastrowid
-        }), 201
+        return jsonify(
+            {"message": "Encrypted message delivered.", "id": cursor.lastrowid}
+        ), 201
 
     finally:
         conn.close()
@@ -361,7 +362,8 @@ def get_messages(user_id):
     conn = get_db_connection()
 
     try:
-        messages = conn.execute("""
+        messages = conn.execute(
+            """
             SELECT id, sender_id, recipient_id,
                    ciphertext, nonce, created_at
             FROM messages
@@ -371,19 +373,15 @@ def get_messages(user_id):
                 (sender_id = ? AND recipient_id = ?)
             ORDER BY id DESC
             LIMIT 200
-        """, (
-            current_user_id,
-            user_id,
-            user_id,
-            current_user_id
-        )).fetchall()
+        """,
+            (current_user_id, user_id, user_id, current_user_id),
+        ).fetchall()
 
-        return jsonify([
-            dict(message) for message in reversed(messages)
-        ])
+        return jsonify([dict(message) for message in reversed(messages)])
 
     finally:
         conn.close()
+
 
 @app.route("/api/conversations", methods=["GET"])
 def get_conversations():
@@ -394,7 +392,8 @@ def get_conversations():
     conn = get_db_connection()
 
     try:
-        conversations = conn.execute("""
+        conversations = conn.execute(
+            """
             SELECT u.id, u.username,
                    MAX(m.id) AS latest_message_id
             FROM messages AS m
@@ -405,15 +404,65 @@ def get_conversations():
             WHERE m.sender_id = ? OR m.recipient_id = ?
             GROUP BY u.id, u.username
             ORDER BY latest_message_id DESC
-        """, (user_id, user_id, user_id)).fetchall()
+        """,
+            (user_id, user_id, user_id),
+        ).fetchall()
 
-        return jsonify([
-            dict(row) for row in conversations
-        ])
+        return jsonify([dict(row) for row in conversations])
 
     finally:
         conn.close()
 
+
+@app.after_request
+def add_security_headers(response):
+    response.headers["X-Content-Type-Options"] = "nosniff"
+
+    response.headers["X-Frame-Options"] = "DENY"
+
+    response.headers["Referrer-Policy"] = "no-referrer"
+
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "script-src 'self'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data:; "
+        "connect-src 'self'; "
+        "object-src 'none'; "
+        "base-uri 'self'; "
+        "frame-ancestors 'none';"
+    )
+
+    response.headers["Cache-Control"] = "no-store"
+
+    return response
+
+
+@app.errorhandler(429)
+def rate_limit_exceeded(error):
+    return jsonify({"error": "Too many requests. Please try again later."}), 429
+
+
+@app.errorhandler(413)
+def request_too_large(error):
+    return jsonify({"error": "Request is too large."}), 413
+
+
+@app.before_request
+def protect_state_changing_requests():
+    if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
+        return
+
+    origin = request.headers.get("Origin")
+    expected_origin = request.host_url.rstrip("/")
+
+    if origin != expected_origin:
+        return jsonify({"error": "Untrusted request origin."}), 403
+
+
 if __name__ == "__main__":
     init_db()
-    app.run(debug=True, port=8000)
+
+    app.run(debug=os.environ.get("PRODUCTION") != "1", port=8000)

@@ -369,3 +369,287 @@ footer span {
     width: auto;
     padding: 12px 24px;
 }
+
+/* Cryptographic Identity Verification */
+
+#verify-identity {
+    width: auto;
+    background-color: transparent;
+    color: #a1a1aa;
+    border: 1px solid #343944;
+    border-radius: 6px;
+    padding: 5px 9px;
+    margin-top: 8px;
+    font-size: 11px;
+    font-weight: 400;
+    cursor: pointer;
+}
+
+#verify-identity:hover {
+    background-color: #262b35;
+    color: #ffffff;
+    border-color: #71717a;
+}
+
+/* Trusted Cryptographic Identities */
+
+#verify-identity.identity-verified {
+    color: #4ade80;
+    border-color: #166534;
+    background-color: rgba(34, 197, 94, 0.08);
+}
+
+#verify-identity.identity-warning {
+    color: #ef4444;
+    border-color: #991b1b;
+    background-color: rgba(239, 68, 68, 0.08);
+}
+
+/* GaltChat Final Interface Polish */
+
+:root {
+    color-scheme: dark;
+    --background: #12151b;
+    --surface: #1b1f27;
+    --border: #2c313b;
+    --secondary-text: #a1a1aa;
+}
+
+body {
+    -webkit-font-smoothing: antialiased;
+}
+
+.dashboard {
+    height: 100dvh;
+    overflow: hidden;
+}
+
+.sidebar {
+    flex-shrink: 0;
+    width: 300px;
+    padding: 24px 20px;
+}
+
+.sidebar-header h1 {
+    font-size: 28px;
+    letter-spacing: -1.2px;
+}
+
+.sidebar-header p {
+    letter-spacing: 0.2px;
+}
+
+.conversations {
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.conversations h3 {
+    color: #a1a1aa;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    font-size: 11px;
+    margin-bottom: 16px;
+}
+
+.user-result {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    padding: 14px;
+    transition: background-color 0.15s;
+}
+
+.user-result:hover {
+    background-color: #262b35;
+    border-color: #343944;
+}
+
+.chat-area {
+    min-width: 0;
+}
+
+.chat-header {
+    background-color: #171a21;
+    padding: 22px 28px;
+}
+
+.user-avatar {
+    background-color: #303640;
+    border: 1px solid #454b55;
+}
+
+.message-list {
+    padding: 28px;
+}
+
+.message {
+    max-width: 65%;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.message.outgoing {
+    background-color: #e8eaed;
+    color: #12151b;
+}
+
+.message.incoming {
+    background-color: #262b35;
+    border: 1px solid #303640;
+}
+
+.message-form {
+    background-color: #171a21;
+    padding: 18px 25px;
+}
+
+.message-form input {
+    border-radius: 12px;
+    padding: 15px;
+}
+
+.message-form button {
+    border-radius: 12px;
+}
+
+button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.empty-state h1 {
+    font-size: 42px;
+    letter-spacing: -2px;
+}
+
+.empty-state span {
+    letter-spacing: 2px;
+}
+
+::selection {
+    background-color: #ffffff;
+    color: #12151b;
+}
+
+/* Custom Scrollbars */
+
+::-webkit-scrollbar {
+    width: 5px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #343944;
+    border-radius: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+/* Mobile Responsive Layout */
+
+@media (max-width: 768px) {
+
+    .sidebar {
+        width: 200px;
+        padding: 18px 12px;
+    }
+
+    .sidebar-header h1 {
+        font-size: 22px;
+    }
+
+    .sidebar-header p {
+        font-size: 11px;
+    }
+
+    .chat-header {
+        padding: 15px;
+    }
+
+    .message-list {
+        padding: 15px;
+    }
+
+    .message {
+        max-width: 85%;
+    }
+
+    .message-form {
+        padding: 12px;
+        gap: 8px;
+    }
+
+    .message-form button {
+        padding: 10px 14px;
+    }
+
+    .empty-state h1 {
+        font-size: 28px;
+    }
+
+}
+
+@media (max-width: 480px) {
+
+    .sidebar {
+        width: 125px;
+        padding: 12px 8px;
+    }
+
+    .sidebar-header h1 {
+        font-size: 18px;
+    }
+
+    .sidebar-header p {
+        display: none;
+    }
+
+    .user-result {
+        padding: 10px;
+        font-size: 12px;
+        overflow-wrap: anywhere;
+    }
+
+    #user-search {
+        font-size: 11px;
+        padding: 8px;
+    }
+
+    .sidebar-footer strong {
+        font-size: 12px;
+        overflow-wrap: anywhere;
+    }
+
+    .chat-header {
+        gap: 8px;
+        padding: 12px;
+    }
+
+    .user-avatar {
+        width: 32px;
+        height: 32px;
+        flex-shrink: 0;
+        font-size: 14px;
+    }
+
+    .chat-user-info h2 {
+        font-size: 14px;
+    }
+
+    .message {
+        max-width: 95%;
+        font-size: 12px;
+    }
+
+    .message-form input {
+        font-size: 12px;
+        padding: 10px;
+    }
+
+    .message-form button {
+        font-size: 12px;
+        padding: 8px;
+    }
+
+}

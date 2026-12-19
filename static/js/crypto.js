@@ -346,3 +346,75 @@ async function decryptMessage(
 
     return new TextDecoder().decode(plaintext);
 }
+
+// Generate a SHA-256 fingerprint of a public key.
+async function generateFingerprint(publicKey) {
+    const exportedKey = await exportPublicKey(publicKey);
+
+    const canonicalKey = JSON.stringify({
+        crv: exportedKey.crv,
+        kty: exportedKey.kty,
+        x: exportedKey.x,
+        y: exportedKey.y
+    });
+
+    const encodedKey = new TextEncoder().encode(
+        canonicalKey
+    );
+
+    const hash = await crypto.subtle.digest(
+        "SHA-256",
+        encodedKey
+    );
+
+    const hexadecimal = Array.from(new Uint8Array(hash))
+        .map(byte => byte.toString(16).padStart(2, "0"))
+        .join("")
+        .toUpperCase();
+
+    return hexadecimal.match(/.{4}/g).join(" ");
+}
+
+// Generate a unique storage identifier for a trusted peer.
+function trustedKeyName(ownerId, peerId) {
+    return `galtchat-trusted:${ownerId}:${peerId}`;
+}
+
+
+// Retrieve a previously verified fingerprint.
+function getTrustedFingerprint(ownerId, peerId) {
+    return localStorage.getItem(
+        trustedKeyName(ownerId, peerId)
+    );
+}
+
+
+// Store a manually verified fingerprint.
+function saveTrustedFingerprint(
+    ownerId, peerId, fingerprint
+) {
+    localStorage.setItem(
+        trustedKeyName(ownerId, peerId),
+        fingerprint
+    );
+}
+
+
+// Check the current fingerprint against the trusted one.
+function checkTrustedFingerprint(
+    ownerId, peerId, fingerprint
+) {
+    const trusted = getTrustedFingerprint(
+        ownerId, peerId
+    );
+
+    if (trusted === null) {
+        return "unverified";
+    }
+
+    if (trusted === fingerprint) {
+        return "verified";
+    }
+
+    return "changed";
+}
